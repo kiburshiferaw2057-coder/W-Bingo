@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BINGO ET — Serverless / Phone-Hosted Mode</title>
+  <style>
+    :root {
+      --bg: #071326;
+      --panel: #0e2140;
+      --panel-2: #152e59;
+      --accent: #1d70ff;
+      --ok: #00b894;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --text: #f3f7ff;
+      --muted: #9fb3d9;
+    }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 1rem; }
+    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 1rem; }
+    .card { background: var(--panel); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 1rem; }
+    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .pill { background: var(--panel-2); padding: 0.5rem 0.8rem; border-radius: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+    input, select, button { padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: var(--panel-2); color: var(--text); margin-top: 0.3rem; }
+    input, select { width: 100%; }
+    button { cursor: pointer; font-weight: 700; background: var(--accent); border: none; margin-right: 0.4rem; }
+    button.ok { background: var(--ok); color: #04211b; }
+    button.warn { background: var(--warn); color: #111; }
+    .log { background: #050d1b; padding: 0.75rem; border-radius: 8px; max-height: 180px; overflow-y: auto; font-family: monospace; font-size: 0.82rem; }
+    .badge { display: inline-block; padding: 0.25rem 0.55rem; border-radius: 999px; font-size: 0.78rem; background: rgba(0,184,148,0.18); color: #6ef7d8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card top">
+      <div>
+        <div style="display:flex;align-items:center;gap:0.65rem;"><img src="data:image/png;base64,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" alt="BINGO ET Smart Brand Icon" style="width:44px;height:44px;border-radius:10px;flex-shrink:0;" /><h2 style="margin:0;">BINGO ET — Anytime Engine</h2></div>
+        <div style="color:var(--muted);font-size:0.85rem;">Runs locally anytime with zero external server, or syncs with your Phone Server</div>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <div class="pill">Balance: <strong id="bal">500.00 ETB</strong></div>
+        <div class="pill">Withdrawable: <strong id="wbal">240.00 ETB</strong></div>
+        <span class="badge" id="modeBadge">MODE: STANDALONE (NO SERVER)</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0;">Phone Server Link (Optional)</h3>
+        <label>Your Phone's Local/LAN Server URL</label>
+        <input id="phoneServerUrl" type="text" value="http://127.0.0.1:8080" />
+        <div style="margin-top:0.5rem;">
+          <button id="connectPhoneBtn">Connect to Phone Server</button>
+          <button id="useLocalBtn" class="warn">Stay Serverless (Local)</button>
+        </div>
+        <p id="connStatus" style="color:var(--muted);font-size:0.85rem;">Running in offline-first local state (persisted in localStorage).</p>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Quick Finance &amp; Bingo Round</h3>
+        <label>Deposit Amount (10 - 5,000 ETB) &amp; Receipt</label>
+        <div style="display:flex;gap:0.4rem;">
+          <input id="depAmt" type="number" value="100" min="10" max="5000" />
+          <input id="depRef" type="text" value="TX9001" placeholder="Receipt ID" />
+        </div>
+        <label>Withdraw Amount (10 - 50,000 ETB) &amp; PIN</label>
+        <div style="display:flex;gap:0.4rem;">
+          <input id="wdAmt" type="number" value="50" min="10" max="50000" />
+          <input id="wdPin" type="password" value="050050" placeholder="PIN" />
+        </div>
+        <div style="margin-top:0.5rem;">
+          <button class="ok" id="doDepBtn">Deposit</button>
+          <button id="doWdBtn">Withdraw</button>
+          <button class="warn" id="buyCardBtn">Buy 10 ETB Card</button>
+          <button class="ok" id="winRoundBtn">Sim Win (80%)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Live Activity Log</h3>
+      <div id="logBox" class="log"></div>
+    </div>
+  </div>
+
+  <script>
+    const PIN = "050050";
+    let useRemote = false;
+    let baseUrl = "http://127.0.0.1:8080";
+    const store = JSON.parse(localStorage.getItem("bingo_et_anytime_v1") || "null") || {
+      balance: 500,
+      withdrawable: 240,
+      pot: 0,
+      receipts: ["TX100001"]
+    };
+
+    function save() {
+      localStorage.setItem("bingo_et_anytime_v1", JSON.stringify(store));
+      document.getElementById("bal").textContent = store.balance.toFixed(2) + " ETB";
+      document.getElementById("wbal").textContent = store.withdrawable.toFixed(2) + " ETB";
+    }
+
+    function log(msg) {
+      const box = document.getElementById("logBox");
+      const line = document.createElement("div");
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.prepend(line);
+    }
+
+    document.getElementById("connectPhoneBtn").onclick = async () => {
+      baseUrl = document.getElementById("phoneServerUrl").value.trim().replace(/\/+$/, "");
+      try {
+        const res = await fetch(baseUrl + "/health");
+        const data = await res.json();
+        useRemote = true;
+        document.getElementById("modeBadge").textContent = "MODE: PHONE SERVER";
+        document.getElementById("connStatus").textContent = "Connected to phone server: " + JSON.stringify(data);
+        log("Connected to phone server at " + baseUrl);
+      } catch (err) {
+        useRemote = false;
+        document.getElementById("modeBadge").textContent = "MODE: STANDALONE (NO SERVER)";
+        document.getElementById("connStatus").textContent = "Phone server unreachable; continuing anytime in local mode.";
+        log("Phone server unreachable; stayed in serverless local mode.");
+      }
+    };
+
+    document.getElementById("useLocalBtn").onclick = () => {
+      useRemote = false;
+      document.getElementById("modeBadge").textContent = "MODE: STANDALONE (NO SERVER)";
+      document.getElementById("connStatus").textContent = "Serverless local mode active.";
+      log("Switched to serverless local mode.");
+    };
+
+    document.getElementById("doDepBtn").onclick = async () => {
+      const amt = Number(document.getElementById("depAmt").value);
+      const ref = document.getElementById("depRef").value.trim().toUpperCase();
+      if (amt < 10 || amt > 5000) return log("Deposit must be 10 - 5,000 ETB.");
+      if (!ref || store.receipts.includes(ref)) return log("Invalid or already-used receipt: " + ref);
+      store.receipts.push(ref);
+      store.balance += amt;
+      save();
+      log(`Deposited +${amt.toFixed(2)} ETB [${ref}]`);
+      if (useRemote) {
+        fetch(baseUrl + "/api/ledger/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "DEPOSIT", amount: amt, ref, balance: store.balance, withdrawable: store.withdrawable })
+        }).catch(() => {});
+      }
+    };
+
+    document.getElementById("doWdBtn").onclick = () => {
+      const amt = Number(document.getElementById("wdAmt").value);
+      const pin = document.getElementById("wdPin").value.trim();
+      if (pin !== PIN) return log("Invalid Telebirr PIN.");
+      if (amt < 10 || amt > 50000) return log("Withdraw must be 10 - 50,000 ETB.");
+      if (amt > store.withdrawable || amt > store.balance) return log("Balance insufficient.");
+      store.withdrawable -= amt;
+      store.balance -= amt;
+      save();
+      log(`Withdrew -${amt.toFixed(2)} ETB to registered Telebirr.`);
+    };
+
+    document.getElementById("buyCardBtn").onclick = () => {
+      if (store.balance < 10) return log("Insufficient balance for 10 ETB card.");
+      store.balance -= 10;
+      store.pot += 10;
+      save();
+      log(`Bought 1 cartela (-10 ETB). Round pot: ${store.pot} ETB (80% prize = ${(store.pot * 0.8).toFixed(2)} ETB).`);
+    };
+
+    document.getElementById("winRoundBtn").onclick = () => {
+      const prize = store.pot * 0.8;
+      store.balance += prize;
+      store.withdrawable += prize;
+      store.pot = 0;
+      save();
+      log(`BINGO WIN! Credited +${prize.toFixed(2)} ETB (80% share) to balance & withdrawable.`);
+    };
+
+    save();
+    log("BINGO ET initialized (works anytime with or without a server).");
+  </script>
+</body>
+</html>
