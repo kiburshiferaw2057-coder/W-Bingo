@@ -32,18 +32,11 @@ jobs:
           printf 'y\ny\ny\ny\ny\ny\ny\ny\ny\ny\n' | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
           sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
 
-          GRADLE_FILE=$(find . -name "build.gradle" -path "*/app/*" -not -path "*/.git/*" | head -n 1 || true)
-          if [ -n "$GRADLE_FILE" ]; then
-            BUILD_ROOT=$(cd "$(dirname "$(dirname "$GRADLE_FILE")")" && pwd)
-          else
-            ANDROID_SRC=$(find . -type d -name "android" -not -path "*/.git/*" | head -n 1 || true)
-            if [ -z "$ANDROID_SRC" ]; then
-              echo "ERROR: Could not find app/build.gradle or android directory."
-              exit 1
-            fi
-            BUILD_ROOT="$GITHUB_WORKSPACE/android-build"
-            mkdir -p "$BUILD_ROOT/app/src/main"
-            cp -r "$ANDROID_SRC/"* "$BUILD_ROOT/app/src/main/"
+          BUILD_ROOT="$GITHUB_WORKSPACE/bingo-et-unified-repo/platform-app/bingo-et-platform/android"
+          mkdir -p "$BUILD_ROOT/app/src/main"
+
+          if [ ! -f "$BUILD_ROOT/app/src/main/AndroidManifest.xml" ]; then
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET" />\n    <application\n        android:label="BINGO ET"\n        android:usesCleartextTraffic="true">\n        <activity\n            android:name=".MainActivity"\n            android:exported="true">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n        </activity>\n    </application>\n</manifest>\n' > "$BUILD_ROOT/app/src/main/AndroidManifest.xml"
           fi
 
           WEB_SRC=$(find . -type d -name "web" -not -path "*/.git/*" | head -n 1 || true)
