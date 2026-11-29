@@ -148,7 +148,8 @@ EOF
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
           sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
-[11/29/2026 9:26 AM] kibur shiferaw: - name: Build debug APK
+    
+     - name: Build debug APK
         run: |
           set -euo pipefail
           cd "$BUILD_ROOT"
