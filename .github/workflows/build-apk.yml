@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          printf 'y\ny\ny\ny\ny\ny\ny\ny\ny\ny\n' | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
           sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
 
           GRADLE_FILE=$(find . -name "build.gradle" -path "*/app/*" -not -path "*/.git/*" | head -n 1 || true)
@@ -39,7 +39,6 @@ jobs:
             ANDROID_SRC=$(find . -type d -name "android" -not -path "*/.git/*" | head -n 1 || true)
             if [ -z "$ANDROID_SRC" ]; then
               echo "ERROR: Could not find app/build.gradle or android directory."
-              ls -la
               exit 1
             fi
             BUILD_ROOT="$GITHUB_WORKSPACE/android-build"
@@ -54,8 +53,25 @@ jobs:
           fi
 
           cd "$BUILD_ROOT"
-          [ -f settings.gradle ] || printf 'rootProject.name = "BingoET"\ninclude(":app")\n' > settings.gradle
-          [ -f build.gradle ] || printf 'plugins {\n  id "com.android.application" version "8.5.2" apply false\n}\n' > build.gradle
+          cat <<'EOF' > settings.gradle
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "BingoET"
+include(":app")
+EOF
+
           [ -f gradle.properties ] || printf 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n' > gradle.properties
           if [ ! -f "./gradlew" ]; then
             gradle wrapper --gradle-version 8.7
