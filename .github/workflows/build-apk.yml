@@ -1,1 +1,72 @@
+name: Build Android APK
 
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Locate project folders and stage web UI
+        run: |
+          APP_GRADLE=$(find . -path "*/app/build.gradle" -not -path "*/.git/*" | head -n 1)
+          if [ -z "$APP_GRADLE" ]; then
+            echo "Could not find app/build.gradle anywhere in repo."
+            find . -maxdepth 4 -not -path "*/.*"
+            exit 1
+          fi
+
+          ANDROID_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+          echo "Found ANDROID_DIR: $ANDROID_DIR"
+          echo "ANDROID_DIR=$ANDROID_DIR" >> "$GITHUB_ENV"
+
+          if [ ! -f "$ANDROID_DIR/settings.gradle" ] && [ ! -f "$ANDROID_DIR/settings.gradle.kts" ]; then
+            printf 'rootProject.name = "BingoET"\ninclude(":app")\n' > "$ANDROID_DIR/settings.gradle"
+          fi
+
+          if [ ! -f "$ANDROID_DIR/build.gradle" ] && [ ! -f "$ANDROID_DIR/build.gradle.kts" ]; then
+            cat <<'EOF' > "$ANDROID_DIR/build.gradle"
+plugins {
+    id 'com.android.application' version '8.7.2' apply false
+}
+EOF
+          fi
+
+          PARENT_DIR=$(dirname "$ANDROID_DIR")
+          if [ -d "$PARENT_DIR/web" ]; then
+            mkdir -p "$ANDROID_DIR/app/src/main/assets/web"
+            cp -r "$PARENT_DIR/web/"* "$ANDROID_DIR/app/src/main/assets/web/"
+          fi
+
+      - name: Build debug APK
+        run: |
+          cd "$ANDROID_DIR"
+          if [ ! -f "./gradlew" ]; then
+            gradle wrapper --gradle-version 8.9
+          fi
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bingo-et-debug-apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
