@@ -2,7 +2,8 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -24,36 +25,142 @@ jobs:
           packages: platform-tools
           accept-android-sdk-licenses: true
 
-      - name: Locate project folders and stage web UI
+      - name: Prepare Android Gradle project
         run: |
-          if [ -d "bingo-et-unified-repo/platform-app/bingo-et-platform/android" ]; then
-            BASE="bingo-et-unified-repo/platform-app/bingo-et-platform"
-          elif [ -d "platform-app/bingo-et-platform/android" ]; then
-            BASE="platform-app/bingo-et-platform"
-          elif [ -d "bingo-et-platform/android" ]; then
-            BASE="bingo-et-platform"
-          else
-            echo "Could not find android folder. Top-level contents:"
+          set -euo pipefail
+          ANDROID_SRC=$(find . -type d -name "android" -not -path "*/.git/*" | head -n 1)
+          if [ -z "$ANDROID_SRC" ]; then
+            echo "ERROR: No android folder found in repository. Top-level files:"
             ls -la
             exit 1
           fi
 
-          echo "Using project base: $BASE"
-          echo "ANDROID_DIR=$BASE/android" >> "$GITHUB_ENV"
-          mkdir -p "$BASE/android/app/src/main/assets/web"
-          cp -r "$BASE/web/"* "$BASE/android/app/src/main/assets/web/"
+          BUILD_ROOT="$GITHUB_WORKSPACE/android-build"
+          rm -rf "$BUILD_ROOT"
+          mkdir -p "$BUILD_ROOT/app/src/main"
 
-      - name: Build debug APK
-        run: |
-          cd "$ANDROID_DIR"
-          if [ ! -f "./gradlew" ]; then
-            gradle wrapper --gradle-version 8.7
+          if [ -d "$ANDROID_SRC/app/src/main" ]; then
+            cp -r "$ANDROID_SRC/app/src/main/"* "$BUILD_ROOT/app/src/main/"
+          elif [ -d "$ANDROID_SRC/app/src" ]; then
+            cp -r "$ANDROID_SRC/app/src/"* "$BUILD_ROOT/app/src/"
+          else
+            cp -r "$ANDROID_SRC/"* "$BUILD_ROOT/app/src/main/"
           fi
+
+          WEB_SRC=$(find . -type d -name "web" -not -path "*/.git/*" | head -n 1 || true)
+          if [ -n "$WEB_SRC" ]; then
+            mkdir -p "$BUILD_ROOT/app/src/main/assets/web"
+            cp -r "$WEB_SRC/"* "$BUILD_ROOT/app/src/main/assets/web/"
+          fi
+
+          if [ ! -f "$BUILD_ROOT/app/src/main/AndroidManifest.xml" ]; then
+            cat <<'EOF' > "$BUILD_ROOT/app/src/main/AndroidManifest.xml"
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:label="BINGO ET"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+EOF
+          fi
+
+          cat <<'EOF' > "$BUILD_ROOT/settings.gradle"
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "BingoET"
+include(":app")
+EOF
+
+          cat <<'EOF' > "$BUILD_ROOT/build.gradle"
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
+EOF
+
+          cat <<'EOF' > "$BUILD_ROOT/app/build.gradle"
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'et.bingo.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "et.bingo.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}
+EOF
+
+          cat <<'EOF' > "$BUILD_ROOT/gradle.properties"
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+EOF
+
+          echo "BUILD_ROOT=$BUILD_ROOT" >> "$GITHUB_ENV"
+
+      - name: Install Android SDK 34
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
+
+           name: Build debug APK
+        run: |
+          set -euo pipefail
+          cd "$BUILD_ROOT"
+          gradle wrapper --gradle-version 8.7
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: bingo-et-debug-apk
           path: "**/app/build/outputs/apk/debug/*.apk"
+          if-no-files-found: ignore
