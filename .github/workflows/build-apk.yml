@@ -54,6 +54,7 @@ jobs:
 
           cd "$BUILD_ROOT"
           printf 'pluginManagement {\n  repositories {\n    google()\n    mavenCentral()\n    gradlePluginPortal()\n  }\n}\ndependencyResolutionManagement {\n  repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)\n  repositories {\n    google()\n    mavenCentral()\n  }\n}\nrootProject.name = "BingoET"\ninclude(":app")\n' > settings.gradle
+          printf 'plugins {\n  id "com.android.application" version "8.5.2" apply false\n}\n' > build.gradle
           [ -f gradle.properties ] || printf 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n' > gradle.properties
           if [ ! -f "./gradlew" ]; then
             gradle wrapper --gradle-version 8.7
