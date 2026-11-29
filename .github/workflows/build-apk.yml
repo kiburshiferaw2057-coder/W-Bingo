@@ -2,8 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
@@ -29,7 +28,7 @@ jobs:
         run: |
           APP_GRADLE=$(find . -path "*/app/build.gradle" -not -path "*/.git/*" | head -n 1)
           if [ -z "$APP_GRADLE" ]; then
-            echo "Could not find app/build.gradle anywhere in repo."
+            echo "Could not find app/build.gradle anywhere in repo. Listing files:"
             find . -maxdepth 4 -not -path "*/.*"
             exit 1
           fi
@@ -38,8 +37,12 @@ jobs:
           echo "Found ANDROID_DIR: $ANDROID_DIR"
           echo "ANDROID_DIR=$ANDROID_DIR" >> "$GITHUB_ENV"
 
+          # Ensure root settings.gradle and build.gradle exist in ANDROID_DIR
           if [ ! -f "$ANDROID_DIR/settings.gradle" ] && [ ! -f "$ANDROID_DIR/settings.gradle.kts" ]; then
-            printf 'rootProject.name = "BingoET"\ninclude(":app")\n' > "$ANDROID_DIR/settings.gradle"
+            cat <<'EOF' > "$ANDROID_DIR/settings.gradle"
+rootProject.name = "BingoET"
+include(":app")
+EOF
           fi
 
           if [ ! -f "$ANDROID_DIR/build.gradle" ] && [ ! -f "$ANDROID_DIR/build.gradle.kts" ]; then
@@ -50,6 +53,7 @@ plugins {
 EOF
           fi
 
+          # Stage web files if a sibling web folder exists
           PARENT_DIR=$(dirname "$ANDROID_DIR")
           if [ -d "$PARENT_DIR/web" ]; then
             mkdir -p "$ANDROID_DIR/app/src/main/assets/web"
